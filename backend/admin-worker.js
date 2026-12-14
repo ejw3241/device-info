@@ -20,13 +20,14 @@ export default {async fetch(req,env){
   const row=selected===undefined?null:await env.DB.prepare('SELECT id, submitted_at, viewport, webgl2, compatibility_json FROM playtest_diagnostics WHERE id = ?').bind(selected).first();
   if(id!==null&&!row)return reply('Submission not found',404);
   const x=row?.compatibility_json?JSON.parse(row.compatibility_json):{};
+  const publicIp=typeof x.publicIp==='string'&&/^[0-9a-f:.]{1,45}$/i.test(x.publicIp)?x.publicIp:'Not collected';
   const extra=(key,fmt=v=>v)=>!Object.hasOwn(x,key)?'Not collected':x[key]===null?'Unknown':fmt(x[key]);
   const rows=(group,fields)=>fields.map(([label,key,unit])=>{const v=x.details?.[group]?.[key];return [label,!x.details?'Not collected':v!=null&&unit?`${v}${unit}`:show(v)]});
   const cards=row?[
    card('General',[['Submission',row.id],['Stored at (UTC)',row.submitted_at],...rows('general',[['User-Agent','userAgent'],['Platform','platform'],['Mobile','mobile'],['Languages','languages'],['Time zone','timeZone'],['Local time','localTime'],['Cookies enabled','cookies'],['Online','online'],['Do Not Track','doNotTrack'],['OS version','osVersion'],['Architecture','architecture'],['Bitness','bitness'],['Browser versions','browser']])]),
    card('Display',[['Viewport category',row.viewport],['Screen width category',extra('screenSize')],['Orientation category',extra('orientation')],['Pixel density',extra('pixelDensity')],['Touch',extra('touch',flag)],['Hover',extra('hover',flag)],...rows('display',[['Screen width','width',' px'],['Screen height','height',' px'],['Available width','availableWidth',' px'],['Available height','availableHeight',' px'],['Viewport width','viewportWidth',' px'],['Viewport height','viewportHeight',' px'],['Pixel ratio','pixelRatio'],['Color depth','colorDepth',' bit'],['Orientation','orientation'],['Touch points','touchPoints'],['Dark mode preference','darkMode'],['HDR media query','hdr']])]),
    card('Hardware',rows('hardware',[['Logical CPU cores','logicalCores'],['Estimated memory','memoryGB',' GB'],['GPU renderer','gpu']])),
-   card('Network',[['Data Saver',extra('saveData',flag)],...rows('network',[['Estimated connection type','effectiveType'],['Estimated downlink','downlinkMbps',' Mbps'],['Estimated round-trip time','rttMs',' ms']])]),
+   card('Network',[['Public IP at submission',publicIp],['Data Saver',extra('saveData',flag)],...rows('network',[['Estimated connection type','effectiveType'],['Estimated downlink','downlinkMbps',' Mbps'],['Estimated round-trip time','rttMs',' ms']])]),
    card('Battery',rows('battery',[['Battery level','level','%'],['Charging','charging']])),
    card('Features',[['WebGL 1',extra('webgl1',flag)],['WebGL 2',flag(row.webgl2)],['WebGPU API',extra('webgpu',flag)],['WebAssembly',extra('wasm',flag)],['Web Audio',extra('webAudio',flag)],['Gamepad API',extra('gamepad',flag)],['Service Worker API',extra('serviceWorker',flag)],['Local storage API',extra('localStorage',flag)]])
   ].join(''):'<p>No submissions yet.</p>';
