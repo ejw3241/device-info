@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NO IN SURVIVE</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#163934,#080e14 65%);color:#eaf8f5;font:1rem/1.6 system-ui,sans-serif}main{box-sizing:border-box;width:min(92vw,40rem);padding:clamp(1.2rem,4vw,3rem);background:#101a23;border:1px solid #365851;border-radius:1rem}h1{font-size:clamp(2rem,7vw,4rem);line-height:1;margin:.5em 0;letter-spacing:.04em}button,a{color:#8bf5d7}button{background:#102a28;border:1px solid #8bf5d7;border-radius:.4rem;padding:.7rem 1rem;font:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:4px}small{color:#bbcdc9}
+</style>
+</head>
+<body>
+<main>
+<small>PLAYTEST BUILD</small>
+<h1>NO IN SURVIVE</h1>
+<div id="menu">
+<p>A survival game prototype.</p>
+<button id="start" type="button">Start Game</button>
+<p><a href="./index.html">Open optional device diagnostics</a></p>
+<p><small>Starting the game does not save or share device information. The optional diagnostics page displays its results in your browser. Public IP lookup on that page contacts an external service only if you request it.</small></p>
+</div>
+<section id="game" hidden>
+<h2 tabindex="-1">Playtest lobby</h2>
+<p>Gameplay is not available in this build.</p>
+<button id="back" type="button">Back to Menu</button>
+</section>
+</main>
+<script>
+const menu=document.querySelector('#menu'), game=document.querySelector('#game'), start=document.querySelector('#start');
+start.onclick=()=>{menu.hidden=true;game.hidden=false;game.querySelector('h2').focus()};
+document.querySelector('#back').onclick=()=>{game.hidden=true;menu.hidden=true;menu.hidden=false;start.focus()};
+</script>
+</body>
+</html>
