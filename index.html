@@ -1,124 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My Device Info</title>
-<style>
-:root{--bg:#0b0f14;--card:#121923;--line:#1f2b3a;--acc:#4de1c1;--tx:#d7e2ee;--dim:#7d8fa3}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;padding:20px}
-h1{font-size:20px;color:var(--acc);margin:0 0 4px}
-p.sub{color:var(--dim);margin:0 0 16px;font-size:13px}
-.bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
-button{background:var(--card);color:var(--acc);border:1px solid var(--acc);padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit}
-button:hover{background:var(--acc);color:#000}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
-h2{font-size:14px;margin:0 0 8px;color:var(--acc);letter-spacing:.05em}
-table{width:100%;border-collapse:collapse}
-td{padding:4px 0;border-top:1px solid var(--line);vertical-align:top;word-break:break-all}
-td:first-child{color:var(--dim);width:42%;padding-right:8px}
-</style>
-</head>
-<body>
-<h1>MY DEVICE INFO</h1>
-<p class="sub">All information is collected inside your browser and is never sent to a server. (The public IP lookup makes an external request only when you click its button.)</p>
-<div class="bar">
-  <button id="refresh">Refresh</button>
-  <button id="copy">Copy JSON</button>
-  <button id="ip">Look up public IP</button>
-</div>
-<div class="grid" id="out"></div>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NO IN SURVIVE</title>
+<script>if(location.pathname.endsWith('/'))location.replace('./game.html'+location.search+location.hash);</script>
+<style>body{background:#0b0f14;color:#eaf8f5;font:1rem/1.6 system-ui;padding:2rem}a,button{color:#8bf5d7}button{background:#102a28;border:1px solid;padding:.6rem 1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<main><p><a href="./game.html">NO IN SURVIVE — Game Menu</a></p><section id="device" hidden><h1>My Device Info</h1><p>This report stays in your browser. Open the game menu to share a separate, optional compatibility report.</p><button id="inspect" type="button">Show Local Diagnostics</button> <button id="copy" type="button" disabled>Copy JSON</button><pre id="report"></pre><p id="status" role="status"></p></section></main>
 <script>
-const $=s=>document.querySelector(s);
-let data={};
-async function collect(){
-  const n=navigator, s=screen, c=n.connection||{};
-  const d={};
-  d["General"]={
-    "User-Agent":n.userAgent,
-    "Platform":(n.userAgentData&&n.userAgentData.platform)||n.platform,
-    "Mobile":n.userAgentData?String(n.userAgentData.mobile):/Mobi|Android/i.test(n.userAgent)?"true":"false",
-    "Languages":(n.languages||[n.language]).join(", "),
-    "Time zone":Intl.DateTimeFormat().resolvedOptions().timeZone,
-    "Current time":new Date().toString(),
-    "Cookies enabled":String(n.cookieEnabled),
-    "Online":String(n.onLine),
-    "Do Not Track":String(n.doNotTrack)
-  };
-  if(n.userAgentData){
-    try{
-      const h=await n.userAgentData.getHighEntropyValues(["platformVersion","architecture","bitness","model","fullVersionList"]);
-      d["General"]["OS version"]=h.platformVersion;
-      d["General"]["Architecture"]=h.architecture+" "+h.bitness+"-bit";
-      if(h.model)d["General"]["Model"]=h.model;
-      d["General"]["Browser"]=(h.fullVersionList||[]).map(b=>b.brand+" "+b.version).join(" / ");
-    }catch(e){}
-  }
-  d["Display"]={
-    "Screen resolution":s.width+" x "+s.height,
-    "Available area":s.availWidth+" x "+s.availHeight,
-    "Viewport":innerWidth+" x "+innerHeight,
-    "Pixel ratio":devicePixelRatio,
-    "Color depth":s.colorDepth+"-bit",
-    "Orientation":(s.orientation&&s.orientation.type)||"-",
-    "Touch points":n.maxTouchPoints,
-    "Prefers dark mode":String(matchMedia("(prefers-color-scheme: dark)").matches),
-    "HDR":String(matchMedia("(dynamic-range: high)").matches)
-  };
-  d["Hardware"]={
-    "Logical CPU cores":n.hardwareConcurrency||"-",
-    "Memory (GB, approx.)":n.deviceMemory||"Not supported",
-    "GPU":gpu()
-  };
-  d["Network"]={
-    "Connection type":c.effectiveType||"Not supported",
-    "Downlink (Mbps)":c.downlink??"-",
-    "RTT (ms)":c.rtt??"-",
-    "Data saver":String(c.saveData??"-")
-  };
-  d["Battery"]=await battery();
-  d["Feature support"]={
-    "WebGL":String(!!document.createElement("canvas").getContext("webgl")),
-    "WebGL2":String(!!document.createElement("canvas").getContext("webgl2")),
-    "WebGPU":String("gpu" in n),
-    "WebAssembly":String(typeof WebAssembly=="object"),
-    "Web Audio":String(!!(window.AudioContext||window.webkitAudioContext)),
-    "Gamepad":String("getGamepads" in n),
-    "Service Worker":String("serviceWorker" in n),
-    "localStorage":String(!!window.localStorage)
-  };
-  return d;
-}
-function gpu(){
-  try{
-    const g=document.createElement("canvas").getContext("webgl");
-    const e=g.getExtension("WEBGL_debug_renderer_info");
-    return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER);
-  }catch(e){return "Unavailable"}
-}
-async function battery(){
-  if(!navigator.getBattery)return {"Status":"Not supported"};
-  try{const b=await navigator.getBattery();
-    return {"Level":Math.round(b.level*100)+"%","Charging":String(b.charging)};
-  }catch(e){return {"Status":"Unavailable"}}
-}
-function esc(v){return String(v).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]))}
-function render(){
-  $("#out").innerHTML=Object.entries(data).map(([k,o])=>
-    `<section><h2>${esc(k.toUpperCase())}</h2><table>${Object.entries(o).map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</table></section>`).join("");
-}
-async function run(){data=await collect();render()}
-$("#refresh").onclick=run;
-$("#copy").onclick=async()=>{await navigator.clipboard.writeText(JSON.stringify(data,null,2));$("#copy").textContent="Copied!";setTimeout(()=>$("#copy").textContent="Copy JSON",1200)};
-$("#ip").onclick=async()=>{
-  try{const r=await fetch("https://api.ipify.org?format=json");const j=await r.json();
-    data["Network"]["Public IP"]=j.ip;render();
-  }catch(e){alert("IP lookup failed")}
+if(!location.pathname.endsWith('/')){
+const $=id=>document.getElementById(id);
+$('device').hidden=false;
+$('inspect').onclick=()=>{
+const n=navigator,g=document.createElement('canvas').getContext('webgl2');
+$('report').textContent=JSON.stringify({userAgent:n.userAgent,platform:n.userAgentData?.platform||n.platform,languages:n.languages,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,screen:{width:screen.width,height:screen.height,pixelRatio:devicePixelRatio},viewport:{width:innerWidth,height:innerHeight},touchPoints:n.maxTouchPoints,cpuThreads:n.hardwareConcurrency??null,memoryGB:n.deviceMemory??null,webgl2:!!g},null,2);
+$('copy').disabled=false;
 };
-addEventListener("resize",()=>{if(data["Display"]){data["Display"]["Viewport"]=innerWidth+" x "+innerHeight;render()}});
-run();
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('report').textContent);$('status').textContent='Copied.'}catch{$('status').textContent='Copy unavailable. Select the report and copy it manually.'}};
+}
 </script>
-</body>
-</html>
