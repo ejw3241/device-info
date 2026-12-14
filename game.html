@@ -3,17 +3,17 @@
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#163934,#080e14 65%);color:#eaf8f5;font:1rem/1.6 system-ui}main,dialog{box-sizing:border-box;width:min(92vw,38rem);padding:2rem;background:#101a23;color:#eaf8f5;border:1px solid #365851;border-radius:1rem}dialog::backdrop{background:#000b}button{background:#102a28;color:#8bf5d7;border:1px solid;padding:.6rem 1rem;font:inherit;border-radius:.4rem}button:disabled{opacity:.45}progress{width:min(70vw,24rem);accent-color:#8bf5d7}</style>
 <main id="menu"><small>PLAYTEST BUILD</small><h1>NO IN SURVIVE</h1><button id="start">Start Game</button></main>
 <progress id="loading" aria-label="Loading" hidden></progress>
-<dialog id="consent" aria-labelledby="heading"><h2 id="heading">Playtest Diagnostics</h2><p>To continue with this playtest, agree to both sections below. The operator receives and stores one report for game compatibility testing. Cancel returns to the menu without sending a report.</p><p><label><input id="agree" type="checkbox"> I agree to share the compatibility report.</label> This includes viewport and screen width categories, orientation, pixel density category, touch, hover, WebGL 1 and 2, WebGPU, WebAssembly, Web Audio, Gamepad, Service Worker and local storage API availability, and Data Saver.</p><p><label><input id="details" type="checkbox"> I agree to share detailed device diagnostics.</label> This includes your browser identification string and versions, platform, mobile status, OS version, architecture, language list, time zone and local time, cookie and online status, Do Not Track setting, display dimensions and preferences, CPU core count, estimated memory, GPU renderer, network estimates and battery status when available. It does not record your public IP as a report field or read local storage contents.</p><button id="go" disabled>Continue</button> <button id="cancel">Cancel</button></dialog>
+<dialog id="consent" aria-labelledby="heading"><h2 id="heading">Playtest Diagnostics</h2><p>If you agree and select Continue, the playtest operator receives and stores one report for game compatibility testing. Cancel returns to the menu without sending a report.</p><p>The report includes viewport and screen width categories, orientation, pixel density category, touch, hover, WebGL 1 and 2, WebGPU, WebAssembly, Web Audio, Gamepad, Service Worker and local storage API availability, and Data Saver.</p><p>It also includes your browser identification string and versions, platform, mobile status, OS version, architecture, language list, time zone and local time, cookie and online status, Do Not Track setting, display dimensions and preferences, CPU core count, estimated memory, GPU renderer, network estimates and battery status when available. It stores the public IP address observed by Cloudflare when you submit. The game does not read local storage contents.</p><p><label><input id="agree" type="checkbox"> I agree to share my compatibility information, detailed device diagnostics, and public IP address with the playtest operator.</label></p><button id="go" disabled>Continue</button> <button id="cancel">Cancel</button></dialog>
 <script type="module">
 import {collectDetails} from './detailed-diagnostics.js';
 const $=id=>document.getElementById(id);
-const consent=$('consent'),agree=$('agree'),go=$('go'),details=$('details');
-const hasConsent=()=>agree.checked&&details.checked;
+const consent=$('consent'),agree=$('agree'),go=$('go');
+const hasConsent=()=>agree.checked;
 const sync=()=>{go.disabled=!hasConsent()};
 const gl=kind=>{try{return Boolean(document.createElement('canvas').getContext(kind))}catch{return false}};
 const category=n=>n<768?'small':n<1200?'medium':'large';
-$('start').onclick=()=>{agree.checked=false;details.checked=false;sync();consent.showModal()};
-agree.onchange=details.onchange=sync;
+$('start').onclick=()=>{agree.checked=false;sync();consent.showModal()};
+agree.onchange=sync;
 $('cancel').onclick=()=>consent.close();
 go.onclick=async()=>{
  if(!consent.open||!hasConsent())return;
@@ -25,7 +25,7 @@ go.onclick=async()=>{
   const {url}=await config.json();if(!url)return;
   const endpoint=new URL(url);if(endpoint.protocol!=='https:')return;
   const orientation=screen.orientation?.type?.split('-')[0];
-  const payload={viewport:category(innerWidth),webgl2:gl('webgl2'),compatibility:{
+  const payload={publicIpConsent:true,viewport:category(innerWidth),webgl2:gl('webgl2'),compatibility:{
    orientation:['portrait','landscape'].includes(orientation)?orientation:null,
    pixelDensity:Number.isFinite(devicePixelRatio)?(devicePixelRatio>=2?'high':'standard'):null,
    touch:typeof navigator.maxTouchPoints==='number'?navigator.maxTouchPoints>0:null,
