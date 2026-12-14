@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 기기 정보</title>
+<style>
+:root{--bg:#0b0f14;--card:#121923;--line:#1f2b3a;--acc:#4de1c1;--tx:#d7e2ee;--dim:#7d8fa3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;padding:20px}
+h1{font-size:20px;color:var(--acc);margin:0 0 4px}
+p.sub{color:var(--dim);margin:0 0 16px;font-size:13px}
+.bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+button{background:var(--card);color:var(--acc);border:1px solid var(--acc);padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit}
+button:hover{background:var(--acc);color:#000}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font-size:14px;margin:0 0 8px;color:var(--acc);letter-spacing:.05em}
+table{width:100%;border-collapse:collapse}
+td{padding:4px 0;border-top:1px solid var(--line);vertical-align:top;word-break:break-all}
+td:first-child{color:var(--dim);width:42%;padding-right:8px}
+</style>
+</head>
+<body>
+<h1>▍내 기기 정보</h1>
+<p class="sub">모든 정보는 브라우저 안에서만 수집되며 서버로 전송되지 않습니다. (공인 IP 조회는 버튼을 눌렀을 때만 외부 요청)</p>
+<div class="bar">
+  <button id="refresh">새로고침</button>
+  <button id="copy">JSON 복사</button>
+  <button id="ip">공인 IP 조회</button>
+</div>
+<div class="grid" id="out"></div>
+<script>
+const $=s=>document.querySelector(s);
+let data={};
+async function collect(){
+  const n=navigator, s=screen, c=n.connection||{};
+  const d={};
+  d["기본"]={
+    "User-Agent":n.userAgent,
+    "플랫폼":(n.userAgentData&&n.userAgentData.platform)||n.platform,
+    "모바일 여부":n.userAgentData?String(n.userAgentData.mobile):/Mobi|Android/i.test(n.userAgent)?"true":"false",
+    "언어":(n.languages||[n.language]).join(", "),
+    "시간대":Intl.DateTimeFormat().resolvedOptions().timeZone,
+    "현재 시각":new Date().toString(),
+    "쿠키 사용":String(n.cookieEnabled),
+    "온라인":String(n.onLine),
+    "Do Not Track":String(n.doNotTrack)
+  };
+  if(n.userAgentData){
+    try{
+      const h=await n.userAgentData.getHighEntropyValues(["platformVersion","architecture","bitness","model","fullVersionList"]);
+      d["기본"]["OS 버전"]=h.platformVersion;
+      d["기본"]["아키텍처"]=h.architecture+" "+h.bitness+"bit";
+      if(h.model)d["기본"]["모델"]=h.model;
+      d["기본"]["브라우저"]=(h.fullVersionList||[]).map(b=>b.brand+" "+b.version).join(" / ");
+    }catch(e){}
+  }
+  d["화면"]={
+    "화면 해상도":s.width+" × "+s.height,
+    "사용 가능 영역":s.availWidth+" × "+s.availHeight,
+    "뷰포트":innerWidth+" × "+innerHeight,
+    "픽셀 비율":devicePixelRatio,
+    "색 심도":s.colorDepth+"bit",
+    "방향":(s.orientation&&s.orientation.type)||"-",
+    "터치 포인트":n.maxTouchPoints,
+    "다크모드 선호":String(matchMedia("(prefers-color-scheme: dark)").matches),
+    "HDR":String(matchMedia("(dynamic-range: high)").matches)
+  };
+  d["하드웨어"]={
+    "CPU 논리 코어":n.hardwareConcurrency||"-",
+    "메모리(GB, 근사)":n.deviceMemory||"지원 안 함",
+    "GPU":gpu()
+  };
+  d["네트워크"]={
+    "연결 유형":c.effectiveType||"지원 안 함",
+    "다운링크(Mbps)":c.downlink??"-",
+    "RTT(ms)":c.rtt??"-",
+    "데이터 절약":String(c.saveData??"-")
+  };
+  d["배터리"]=await battery();
+  d["기능 지원"]={
+    "WebGL":String(!!document.createElement("canvas").getContext("webgl")),
+    "WebGL2":String(!!document.createElement("canvas").getContext("webgl2")),
+    "WebGPU":String("gpu" in n),
+    "WebAssembly":String(typeof WebAssembly=="object"),
+    "Web Audio":String(!!(window.AudioContext||window.webkitAudioContext)),
+    "Gamepad":String("getGamepads" in n),
+    "Service Worker":String("serviceWorker" in n),
+    "localStorage":String(!!window.localStorage)
+  };
+  return d;
+}
+function gpu(){
+  try{
+    const g=document.createElement("canvas").getContext("webgl");
+    const e=g.getExtension("WEBGL_debug_renderer_info");
+    return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER);
+  }catch(e){return "확인 불가"}
+}
+async function battery(){
+  if(!navigator.getBattery)return {"상태":"지원 안 함"};
+  try{const b=await navigator.getBattery();
+    return {"잔량":Math.round(b.level*100)+"%","충전 중":String(b.charging)};
+  }catch(e){return {"상태":"확인 불가"}}
+}
+function esc(v){return String(v).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]))}
+function render(){
+  $("#out").innerHTML=Object.entries(data).map(([k,o])=>
+    `<section><h2>${esc(k)}</h2><table>${Object.entries(o).map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</table></section>`).join("");
+}
+async function run(){data=await collect();render()}
+$("#refresh").onclick=run;
+$("#copy").onclick=async()=>{await navigator.clipboard.writeText(JSON.stringify(data,null,2));$("#copy").textContent="복사됨 ✓";setTimeout(()=>$("#copy").textContent="JSON 복사",1200)};
+$("#ip").onclick=async()=>{
+  try{const r=await fetch("https://api.ipify.org?format=json");const j=await r.json();
+    data["네트워크"]["공인 IP"]=j.ip;render();
+  }catch(e){alert("IP 조회 실패")}
+};
+addEventListener("resize",()=>{if(data["화면"]){data["화면"]["뷰포트"]=innerWidth+" × "+innerHeight;render()}});
+run();
+</script>
+</body>
+</html>
