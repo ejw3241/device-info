@@ -1,19 +1,20 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NO IN SURVIVE</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#163934,#080e14 65%);color:#eaf8f5;font:1rem/1.6 system-ui}main{box-sizing:border-box;width:min(92vw,40rem);padding:2rem;background:#101a23;border:1px solid #365851;border-radius:1rem}a,button{color:#8bf5d7}button{background:#102a28;border:1px solid;padding:.6rem 1rem;font:inherit;border-radius:.4rem}</style><main><small>PLAYTEST BUILD</small><h1>NO IN SURVIVE</h1><section id="menu"><button id="start">Start Game</button><p><a href="index.html">Open local device diagnostics</a></p><details id="diagnostics"><summary>Optional playtest report</summary><p>Share the viewport size category and WebGL 2 availability with the playtest operator for compatibility testing. This is not required to play.</p><pre id="preview"></pre><button id="send" disabled>Share Diagnostics</button><p id="status" role="status">Checking whether sharing is available…</p></details></section><section id="lobby" hidden><h2 tabindex="-1">Playtest lobby</h2><p>Gameplay is not available in this build.</p><button id="back">Back to Menu</button></section></main><script type="module">
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>NO IN SURVIVE</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#163934,#080e14 65%);color:#eaf8f5;font:1rem/1.6 system-ui}main,dialog{box-sizing:border-box;width:min(92vw,40rem);padding:2rem;background:#101a23;color:inherit;border:1px solid #365851;border-radius:1rem}dialog{color:#eaf8f5}dialog::backdrop{background:#000b}button,a{color:#8bf5d7}button{background:#102a28;border:1px solid;padding:.6rem 1rem;font:inherit;border-radius:.4rem}progress{accent-color:#8bf5d7}</style><main><small>PLAYTEST BUILD</small><h1>NO IN SURVIVE</h1><section id=menu><button id=start>Start Game</button><p><a href='./index.html'>Local Device Diagnostics</a></p></section><section id=loading hidden role=status aria-label='Loading playtest lobby'><p>Loading playtest lobby…</p><progress aria-label='Loading'></progress></section><section id=lobby hidden><h2 tabindex=-1>Playtest Lobby</h2><p id=mode></p><p>Gameplay is not available in this build.</p><p id=status role=status></p><button id=back>Back to Menu</button></section></main><dialog id=consent aria-labelledby=heading><form method=dialog><h2 id=heading>Playtest Setup</h2><p>The game checks WebGL 2 in your browser to suggest a graphics mode. Sharing is optional. If you opt in, the playtest operator receives and stores the viewport size category and WebGL 2 availability for compatibility testing. You can play without sharing.</p><p><label><input id=share type=checkbox> Share these two diagnostics with the playtest operator.</label></p><button value=continue>Continue</button> <button value=cancel>Cancel</button></form></dialog><script type=module>
 const $=id=>document.getElementById(id);
-$('start').onclick=()=>{$('menu').hidden=true;$('lobby').hidden=false;$('lobby').querySelector('h2').focus()};
+const dialog=$('consent');
+$('start').onclick=()=>{$('share').checked=false;dialog.returnValue='';dialog.showModal()};
 $('back').onclick=()=>{$('lobby').hidden=true;$('menu').hidden=false;$('start').focus()};
-let report, endpoint;
-$('diagnostics').addEventListener('toggle',async()=>{
- if(!$('diagnostics').open||report)return;
- let webgl2=false;
- try{webgl2=Boolean(document.createElement('canvas').getContext('webgl2'))}catch{}
- report=JSON.stringify({viewport:innerWidth<768?'small':innerWidth<1200?'medium':'large',webgl2},null,2);
- $('preview').textContent=report;
- try{const r=await fetch('./diagnostics-config.json',{cache:'no-store'});if(!r.ok)throw Error();const {url}=await r.json();const u=new URL(url);if(u.protocol!=='https:')throw Error();endpoint=u.href;$('status').textContent='Ready to share.';$('send').disabled=false}catch{$('status').textContent='Server sharing is not configured. Nothing was sent.'}
-});
-$('send').onclick=async()=>{
- if(!endpoint||!report)return;
- $('send').disabled=true;$('status').textContent='Sending…';
- try{const r=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:report});if(r.status!==201)throw Error();$('status').textContent='Diagnostics saved.'}catch{$('status').textContent='Save could not be confirmed.';$('send').disabled=false}
+dialog.onclose=async()=>{
+ if(dialog.returnValue!=='continue')return;
+ const share=$('share').checked;
+ $('menu').hidden=true;$('loading').hidden=false;
+ let webgl2=false;try{webgl2=!!document.createElement('canvas').getContext('webgl2')}catch{}
+ const report={viewport:innerWidth<768?'small':innerWidth<1200?'medium':'large',webgl2};
+ $('mode').textContent=webgl2?'Suggested graphics mode: Standard':'Suggested graphics mode: Compatibility';
+ async function save(){
+  if(!share)return 'Diagnostics not shared.';
+  try{const signal=AbortSignal.timeout(3000);const config=await fetch('./diagnostics-config.json',{cache:'no-store',signal});if(!config.ok)throw Error();const {url}=await config.json();if(!url)return 'Diagnostics server is not configured. Nothing was sent.';const endpoint=new URL(url);if(endpoint.protocol!=='https:')throw Error();const r=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify(report),signal});if(r.status!==201)throw Error();return 'Diagnostics saved.'}catch{return 'Diagnostics save could not be confirmed.'}
+ }
+ const [status]=await Promise.all([save(),new Promise(resolve=>setTimeout(resolve,700))]);
+ $('status').textContent=status;$('loading').hidden=true;$('lobby').hidden=false;$('lobby').querySelector('h2').focus();
 };
 </script>
