@@ -1,5 +1,6 @@
 const site = 'https://no-in-survive.kro.kr';
 const fields = { orientation: ['portrait','landscape'], pixelDensity: ['standard','high'], touch: null, hover: null, webgl1: null, wasm: null, webAudio: null, gamepad: null, saveData: null };
+const optional = { webgpu: null, serviceWorker: null, localStorage: null, screenSize: ['small','medium','large'] };
 
 export default { async fetch(req, env) {
   if (new URL(req.url).pathname !== '/api/diagnostics') return new Response(null, {status:404});
@@ -26,7 +27,8 @@ export default { async fetch(req, env) {
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   if (!object(report) || Object.keys(report).some(key => !['viewport','webgl2','compatibility'].includes(key)) || !['small','medium','large'].includes(report.viewport) || typeof report.webgl2 !== 'boolean') return reply(400, {error:'fields'});
   const extra = report.compatibility;
-  if (extra !== undefined && (!object(extra) || Object.keys(extra).length !== Object.keys(fields).length || Object.entries(fields).some(([key, choices]) => !Object.hasOwn(extra, key) || (extra[key] !== null && (choices ? !choices.includes(extra[key]) : typeof extra[key] !== 'boolean'))))) return reply(400, {error:'compatibility'});
+  const accepted = {...fields, ...optional};
+  if (extra !== undefined && (!object(extra) || Object.keys(fields).some(key => !Object.hasOwn(extra,key)) || Object.entries(extra).some(([key,value]) => !Object.hasOwn(accepted,key) || (value !== null && (accepted[key] ? !accepted[key].includes(value) : typeof value !== 'boolean'))))) return reply(400, {error:'compatibility'});
   try {
     const values = [report.viewport, Number(report.webgl2)];
     const stmt = extra === undefined
