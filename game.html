@@ -3,10 +3,11 @@
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#163934,#080e14 65%);color:#eaf8f5;font:1rem/1.6 system-ui}main,dialog{box-sizing:border-box;width:min(92vw,38rem);padding:2rem;background:#101a23;color:#eaf8f5;border:1px solid #365851;border-radius:1rem}dialog::backdrop{background:#000b}button{background:#102a28;color:#8bf5d7;border:1px solid;padding:.6rem 1rem;font:inherit;border-radius:.4rem}button:disabled{opacity:.45}progress{width:min(70vw,24rem);accent-color:#8bf5d7}</style>
 <main id="menu"><small>PLAYTEST BUILD</small><h1>NO IN SURVIVE</h1><button id="start">Start Game</button></main>
 <progress id="loading" aria-label="Loading" hidden></progress>
-<dialog id="consent" aria-labelledby="heading"><h2 id="heading">Playtest Diagnostics</h2><p>If you agree and select Continue, this site will send your viewport size category and WebGL 2 availability to the playtest operator's server for storage and compatibility testing. Cancel returns to the menu without sending anything.</p><p><label><input id="agree" type="checkbox"> I agree to share these two diagnostics.</label></p><button id="go" disabled>Continue</button> <button id="cancel">Cancel</button></dialog>
+<dialog id="consent" aria-labelledby="heading"><h2 id="heading">Playtest Diagnostics</h2><p>If you agree and select Continue, the playtest operator will receive and store one compatibility report: viewport width category, screen orientation, pixel density category, touch and hover support, WebGL 1 and 2, WebAssembly, Web Audio, Gamepad API availability, and Data Saver status. The report is used to evaluate game compatibility. Cancel returns to the menu without sending a report.</p><p><label><input id="agree" type="checkbox"> I agree to share this compatibility report.</label></p><button id="go" disabled>Continue</button> <button id="cancel">Cancel</button></dialog>
 <script type="module">
 const $=id=>document.getElementById(id);
 const consent=$('consent'), agree=$('agree'), go=$('go');
+const gl=kind=>{try{return Boolean(document.createElement('canvas').getContext(kind))}catch{return false}};
 $('start').onclick=()=>{agree.checked=false;go.disabled=true;consent.showModal()};
 agree.onchange=()=>{go.disabled=!agree.checked};
 $('cancel').onclick=()=>consent.close();
@@ -14,14 +15,23 @@ go.onclick=async()=>{
  if(!consent.open||!agree.checked)return;
  go.disabled=true;consent.close();$('menu').hidden=true;$('loading').hidden=false;
  try{
-  const signal=AbortSignal.timeout(5000);
+  const signal=AbortSignal.timeout(10000);
   const config=await fetch('./diagnostics-config.json',{cache:'no-store',signal});
   if(!config.ok)return;
   const {url}=await config.json();if(!url)return;
   const endpoint=new URL(url);if(endpoint.protocol!=='https:')return;
-  let webgl2=false;try{webgl2=Boolean(document.createElement('canvas').getContext('webgl2'))}catch{}
-  const viewport=innerWidth<768?'small':innerWidth<1200?'medium':'large';
-  const response=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({viewport,webgl2}),signal});
+  const orientation=screen.orientation?.type?.split('-')[0];
+  const payload={viewport:innerWidth<768?'small':innerWidth<1200?'medium':'large',webgl2:gl('webgl2'),compatibility:{
+   orientation:['portrait','landscape'].includes(orientation)?orientation:null,
+   pixelDensity:Number.isFinite(devicePixelRatio)?(devicePixelRatio>=2?'high':'standard'):null,
+   touch:typeof navigator.maxTouchPoints==='number'?navigator.maxTouchPoints>0:null,
+   hover:typeof matchMedia==='function'?matchMedia('(any-hover: hover)').matches:null,
+   webgl1:gl('webgl'),wasm:typeof WebAssembly==='object',
+   webAudio:Boolean(window.AudioContext||window.webkitAudioContext),
+   gamepad:typeof navigator.getGamepads==='function',
+   saveData:typeof navigator.connection?.saveData==='boolean'?navigator.connection.saveData:null
+  }};
+  const response=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
   if(response.status!==201)console.warn('Diagnostics save not confirmed.');
  }catch{console.warn('Diagnostics save not confirmed.');}
 };

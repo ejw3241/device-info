@@ -1,20 +1,2 @@
 <!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NO IN SURVIVE</title>
-<script>if(location.pathname.endsWith('/'))location.replace('./game.html'+location.search+location.hash);</script>
-<style>body{background:#0b0f14;color:#eaf8f5;font:1rem/1.6 system-ui;padding:2rem}a,button{color:#8bf5d7}button{background:#102a28;border:1px solid;padding:.6rem 1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
-<main><p><a href="./game.html">NO IN SURVIVE — Game Menu</a></p><section id="device" hidden><h1>My Device Info</h1><p>This report stays in your browser. Open the game menu to share a separate, optional compatibility report.</p><button id="inspect" type="button">Show Local Diagnostics</button> <button id="copy" type="button" disabled>Copy JSON</button><pre id="report"></pre><p id="status" role="status"></p></section></main>
-<script>
-if(!location.pathname.endsWith('/')){
-const $=id=>document.getElementById(id);
-$('device').hidden=false;
-$('inspect').onclick=()=>{
-const n=navigator,g=document.createElement('canvas').getContext('webgl2');
-$('report').textContent=JSON.stringify({userAgent:n.userAgent,platform:n.userAgentData?.platform||n.platform,languages:n.languages,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,screen:{width:screen.width,height:screen.height,pixelRatio:devicePixelRatio},viewport:{width:innerWidth,height:innerHeight},touchPoints:n.maxTouchPoints,cpuThreads:n.hardwareConcurrency??null,memoryGB:n.deviceMemory??null,webgl2:!!g},null,2);
-$('copy').disabled=false;
-};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('report').textContent);$('status').textContent='Copied.'}catch{$('status').textContent='Copy unavailable. Select the report and copy it manually.'}};
-}
-</script>
+<html lang="en"><meta charset="utf-8"><title>NO IN SURVIVE</title><meta http-equiv="refresh" content="0;url=./game.html"><a href="./game.html">Open game</a></html>
