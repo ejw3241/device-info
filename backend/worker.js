@@ -19,11 +19,16 @@ export default {async fetch(req,env){
   for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();return reply(413,{error:'size'})}text+=decoder.decode(value,{stream:true})}
   report=JSON.parse(text+decoder.decode());
  }catch{return reply(400,{error:'body'})}
- if(!object(report)||Object.keys(report).some(k=>!['viewport','webgl2','compatibility','details'].includes(k))||!sizes.includes(report.viewport)||typeof report.webgl2!=='boolean')return reply(400,{error:'fields'});
+ if(!object(report)||Object.keys(report).some(k=>!['viewport','webgl2','compatibility','details','publicIpConsent'].includes(k))||!sizes.includes(report.viewport)||typeof report.webgl2!=='boolean')return reply(400,{error:'fields'});
+ if(Object.hasOwn(report,'publicIpConsent')&&typeof report.publicIpConsent!=='boolean')return reply(400,{error:'consent'});
  const extra=report.compatibility;
  if(extra!==undefined&&(!object(extra)||Object.keys(required).some(k=>!Object.hasOwn(extra,k))||Object.entries(extra).some(([k,v])=>!Object.hasOwn(allowed,k)||(v!==null&&(allowed[k]?!allowed[k].includes(v):typeof v!=='boolean')))))return reply(400,{error:'compatibility'});
  if(report.details!==undefined&&(extra===undefined||!validDetails(report.details)))return reply(400,{error:'details'});
- const stored=report.details===undefined?extra:{...extra,details:report.details};
+ let stored=report.details===undefined?extra:{...extra,details:report.details};
+ if(report.publicIpConsent===true){
+  const ip=req.headers.get('CF-Connecting-IP')?.trim();
+  stored={...stored,publicIp:ip&&/^[0-9a-f:.]{1,45}$/i.test(ip)?ip:null};
+ }
  try{
   const values=[report.viewport,Number(report.webgl2)];
   const stmt=stored===undefined?env.DB.prepare('INSERT INTO playtest_diagnostics (viewport, webgl2) VALUES (?, ?)').bind(...values):env.DB.prepare('INSERT INTO playtest_diagnostics (viewport, webgl2, compatibility_json) VALUES (?, ?, ?)').bind(...values,JSON.stringify(stored));
